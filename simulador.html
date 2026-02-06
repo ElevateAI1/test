@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Valuación de PyMEs</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0a0e17;
+    --bg-card: #111827;
+    --bg-card-hover: #1a2332;
+    --accent: #22d3ee;
+    --accent-glow: rgba(34, 211, 238, 0.15);
+    --accent-dark: #0e7490;
+    --gold: #f59e0b;
+    --gold-glow: rgba(245, 158, 11, 0.15);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --border: #1e293b;
+    --danger: #ef4444;
+    --success: #10b981;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background atmosphere */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: 
+      radial-gradient(ellipse at 20% 50%, rgba(34, 211, 238, 0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 20%, rgba(245, 158, 11, 0.03) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 80%, rgba(34, 211, 238, 0.02) 0%, transparent 50%);
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 3rem;
+    padding-top: 2rem;
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: linear-gradient(135deg, var(--accent-glow), transparent);
+    border: 1px solid rgba(34, 211, 238, 0.2);
+    padding: 0.4rem 1rem;
+    border-radius: 100px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1.5rem;
+    animation: fadeDown 0.6s ease;
+  }
+
+  .logo-badge svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 400;
+    line-height: 1.15;
+    margin-bottom: 1rem;
+    animation: fadeDown 0.6s ease 0.1s both;
+  }
+
+  header h1 .highlight {
+    background: linear-gradient(135deg, var(--accent), var(--gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    color: var(--text-secondary);
+    font-size: 1.05rem;
+    max-width: 600px;
+    margin: 0 auto;
+    line-height: 1.6;
+    animation: fadeDown 0.6s ease 0.2s both;
+  }
+
+  /* Steps indicator */
+  .steps {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 2.5rem;
+    animation: fadeDown 0.6s ease 0.3s both;
+  }
+
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.2rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    position: relative;
+    transition: all 0.3s;
+    cursor: pointer;
+  }
+
+  .step-item.active {
+    color: var(--accent);
+  }
+
+  .step-item.completed {
+    color: var(--success);
+  }
+
+  .step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border: 2px solid var(--text-muted);
+    transition: all 0.3s;
+  }
+
+  .step-item.active .step-num {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+    color: var(--accent);
+  }
+
+  .step-item.completed .step-num {
+    border-color: var(--success);
+    background: rgba(16, 185, 129, 0.15);
+  }
+
+  .step-connector {
+    width: 40px;
+    height: 2px;
+    background: var(--border);
+    align-self: center;
+  }
+
+  .step-connector.active {
+    background: var(--accent);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    transition: all 0.3s ease;
+  }
+
+  .card:hover {
+    border-color: rgba(34, 211, 238, 0.15);
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .card-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+  }
+
+  .card-icon.cyan { background: var(--accent-glow); color: var(--accent); }
+  .card-icon.gold { background: var(--gold-glow); color: var(--gold); }
+  .card-icon.green { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+
+  .card-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+
+  .card-subtitle {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0.15rem;
+  }
+
+  /* Form grid */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .form-group.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  label .info-tip {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--border);
+    color: var(--text-muted);
+    font-size: 0.6rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: help;
+    position: relative;
+  }
+
+  label .info-tip:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: 120%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-card-hover);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    font-weight: 400;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    white-space: nowrap;
+    z-index: 10;
+    max-width: 260px;
+    white-space: normal;
+    line-height: 1.4;
+  }
+
+  input, select {
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.7rem 1rem;
+    color: var(--text-primary);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+    outline: none;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  input::placeholder { color: var(--text-muted); }
+
+  select { cursor: pointer; }
+  select option { background: var(--bg-card); }
+
+  /* Sections hidden/shown */
+  .section { display: none; }
+  .section.active { display: block; animation: fadeIn 0.4s ease; }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 1rem;
+    margin-top: 2rem;
+    justify-content: flex-end;
+  }
+
+  .btn {
+    padding: 0.75rem 2rem;
+    border-radius: 10px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.25s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: var(--bg-primary);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(34, 211, 238, 0.3);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--text-muted);
+    color: var(--text-primary);
+  }
+
+  .btn-gold {
+    background: linear-gradient(135deg, var(--gold), #d97706);
+    color: var(--bg-primary);
+    font-size: 1rem;
+    padding: 0.9rem 2.5rem;
+  }
+
+  .btn-gold:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(245, 158, 11, 0.35);
+  }
+
+  /* Results section */
+  .results-container {
+    text-align: center;
+    padding: 1rem 0;
+  }
+
+  .result-main-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2.2rem, 5vw, 3.5rem);
+    margin: 1rem 0 0.25rem;
+    background: linear-gradient(135deg, var(--accent), var(--gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .result-range {
+    color: var(--text-secondary);
+    font-size: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .result-methods {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+
+  .method-card {
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    text-align: left;
+    transition: all 0.3s;
+  }
+
+  .method-card:hover {
+    border-color: rgba(34, 211, 238, 0.2);
+    transform: translateY(-2px);
+  }
+
+  .method-name {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .method-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.4rem;
+    color: var(--text-primary);
+  }
+
+  .method-detail {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.35rem;
+  }
+
+  /* Breakdown table */
+  .breakdown {
+    margin-top: 2rem;
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .breakdown th,
+  .breakdown td {
+    text-align: left;
+    padding: 0.75rem 1rem;
+    font-size: 0.85rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .breakdown th {
+    color: var(--text-muted);
+    font-weight: 500;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .breakdown td:last-child { text-align: right; font-weight: 600; }
+  .breakdown th:last-child { text-align: right; }
+
+  /* Disclaimer */
+  .disclaimer {
+    margin-top: 2rem;
+    padding: 1rem 1.25rem;
+    background: rgba(245, 158, 11, 0.05);
+    border: 1px solid rgba(245, 158, 11, 0.15);
+    border-radius: 10px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  .disclaimer strong { color: var(--gold); }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .steps { flex-wrap: wrap; gap: 0.25rem; }
+    .step-connector { width: 20px; }
+    .step-item { padding: 0.5rem 0.6rem; font-size: 0.7rem; }
+    .card { padding: 1.5rem; }
+    .result-methods { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      Simulador de Valuación
+    </div>
+    <h1>Valuá tu <span class="highlight">PyME</span> en minutos</h1>
+    <p>Ingresá los datos financieros de tu empresa y obtené una estimación de su valor para potenciales transacciones de M&A.</p>
+  </header>
+
+  <!-- Steps -->
+  <div class="steps">
+    <div class="step-item active" id="step1-ind">
+      <span class="step-num">1</span> Datos Generales
+    </div>
+    <div class="step-connector" id="conn1"></div>
+    <div class="step-item" id="step2-ind">
+      <span class="step-num">2</span> Financieros
+    </div>
+    <div class="step-connector" id="conn2"></div>
+    <div class="step-item" id="step3-ind">
+      <span class="step-num">3</span> Parámetros
+    </div>
+    <div class="step-connector" id="conn3"></div>
+    <div class="step-item" id="step4-ind">
+      <span class="step-num">4</span> Resultado
+    </div>
+  </div>
+
+  <!-- STEP 1: Datos Generales -->
+  <div class="section active" id="section1">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon cyan">🏢</div>
+        <div>
+          <div class="card-title">Datos Generales de la Empresa</div>
+          <div class="card-subtitle">Información básica sobre la compañía</div>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Nombre de la Empresa</label>
+          <input type="text" id="companyName" placeholder="Ej: Tecno SA">
+        </div>
+        <div class="form-group">
+          <label>Industria / Sector</label>
+          <select id="industry">
+            <option value="">Seleccionar...</option>
+            <option value="tecnologia">Tecnología</option>
+            <option value="manufactura">Manufactura</option>
+            <option value="servicios">Servicios Profesionales</option>
+            <option value="comercio">Comercio / Retail</option>
+            <option value="agro">Agro / Alimentos</option>
+            <option value="construccion">Construcción</option>
+            <option value="salud">Salud</option>
+            <option value="finanzas">Finanzas / Seguros</option>
+            <option value="transporte">Transporte / Logística</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Años de Antigüedad</label>
+          <input type="number" id="yearsOld" placeholder="Ej: 10" min="0">
+        </div>
+        <div class="form-group">
+          <label>Cantidad de Empleados</label>
+          <input type="number" id="employees" placeholder="Ej: 25" min="1">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="goToStep(2)">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Datos Financieros -->
+  <div class="section" id="section2">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon gold">📊</div>
+        <div>
+          <div class="card-title">Datos Financieros</div>
+          <div class="card-subtitle">Información del último ejercicio fiscal (en USD)</div>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Ingresos / Ventas Anuales
+            <span class="info-tip" data-tip="Facturación total del último ejercicio">?</span>
+          </label>
+          <input type="number" id="revenue" placeholder="Ej: 500000" min="0">
+        </div>
+        <div class="form-group">
+          <label>EBITDA
+            <span class="info-tip" data-tip="Ganancias antes de intereses, impuestos, depreciación y amortización">?</span>
+          </label>
+          <input type="number" id="ebitda" placeholder="Ej: 100000" min="0">
+        </div>
+        <div class="form-group">
+          <label>Ganancia Neta
+            <span class="info-tip" data-tip="Resultado neto después de impuestos">?</span>
+          </label>
+          <input type="number" id="netIncome" placeholder="Ej: 60000">
+        </div>
+        <div class="form-group">
+          <label>Deuda Financiera Total
+            <span class="info-tip" data-tip="Suma de todas las deudas bancarias y financieras">?</span>
+          </label>
+          <input type="number" id="debt" placeholder="Ej: 50000" min="0">
+        </div>
+        <div class="form-group">
+          <label>Caja y Equivalentes
+            <span class="info-tip" data-tip="Efectivo, cuentas corrientes, inversiones líquidas">?</span>
+          </label>
+          <input type="number" id="cash" placeholder="Ej: 30000" min="0">
+        </div>
+        <div class="form-group">
+          <label>Activos Totales</label>
+          <input type="number" id="totalAssets" placeholder="Ej: 800000" min="0">
+        </div>
+        <div class="form-group">
+          <label>Tasa de Crecimiento Anual (%)
+            <span class="info-tip" data-tip="Crecimiento promedio de ventas en los últimos 3 años">?</span>
+          </label>
+          <input type="number" id="growthRate" placeholder="Ej: 15" step="0.1">
+        </div>
+        <div class="form-group">
+          <label>Margen EBITDA (%)
+            <span class="info-tip" data-tip="EBITDA / Ventas × 100. Se calcula automáticamente si dejás vacío.">?</span>
+          </label>
+          <input type="number" id="ebitdaMargin" placeholder="Se calcula auto" step="0.1">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goToStep(1)">← Atrás</button>
+        <button class="btn btn-primary" onclick="goToStep(3)">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Parámetros de Valuación -->
+  <div class="section" id="section3">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon green">⚙️</div>
+        <div>
+          <div class="card-title">Parámetros de Valuación</div>
+          <div class="card-subtitle">Ajustá los supuestos del modelo</div>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Múltiplo EV/EBITDA del sector
+            <span class="info-tip" data-tip="Múltiplo de valuación típico para empresas comparables de tu sector. Varía entre 4x y 12x según industria.">?</span>
+          </label>
+          <input type="number" id="evMultiple" placeholder="Ej: 6" step="0.1" min="1">
+        </div>
+        <div class="form-group">
+          <label>Múltiplo Precio/Ventas
+            <span class="info-tip" data-tip="Valuación como múltiplo de las ventas anuales. Típico entre 0.5x y 3x.">?</span>
+          </label>
+          <input type="number" id="psMultiple" placeholder="Ej: 1.5" step="0.1" min="0.1">
+        </div>
+        <div class="form-group">
+          <label>Tasa de Descuento / WACC (%)
+            <span class="info-tip" data-tip="Costo promedio ponderado del capital. Para PyMEs suele ser 15-25%.">?</span>
+          </label>
+          <input type="number" id="wacc" placeholder="Ej: 20" step="0.1" min="1">
+        </div>
+        <div class="form-group">
+          <label>Tasa de Crecimiento Perpetuo (%)
+            <span class="info-tip" data-tip="Tasa a la que crecerá el flujo de caja a perpetuidad. Usualmente 2-4%.">?</span>
+          </label>
+          <input type="number" id="terminalGrowth" placeholder="Ej: 3" step="0.1" min="0">
+        </div>
+        <div class="form-group">
+          <label>Horizonte de Proyección (años)</label>
+          <input type="number" id="projYears" placeholder="Ej: 5" min="3" max="10" value="5">
+        </div>
+        <div class="form-group">
+          <label>% de la empresa a valuar
+            <span class="info-tip" data-tip="Si querés valuar solo una participación parcial, indicá el porcentaje (ej: 30 para el 30%).">?</span>
+          </label>
+          <input type="number" id="stakePercent" placeholder="100" min="1" max="100" value="100" step="0.1">
+        </div>
+      </div>
+      <div id="errorMsg" style="display:none; margin-top:1rem; padding:0.75rem 1rem; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:10px; color:#ef4444; font-size:0.85rem;"></div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goToStep(2)">← Atrás</button>
+        <button class="btn btn-gold" onclick="runValuation()">📈 Calcular Valuación</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4: Resultados -->
+  <div class="section" id="section4">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon cyan">💰</div>
+        <div>
+          <div class="card-title" id="resultTitle">Resultado de la Valuación</div>
+          <div class="card-subtitle" id="resultSubtitle">Estimación basada en múltiples métodos</div>
+        </div>
+      </div>
+      <div class="results-container">
+        <p style="color: var(--text-muted); font-size: 0.85rem;">Valor estimado de la compañía</p>
+        <div class="result-main-value" id="mainValue">—</div>
+        <div class="result-range" id="rangeValue">Rango: — </div>
+
+        <div class="result-methods" id="methodCards"></div>
+
+        <table class="breakdown" id="breakdownTable">
+          <thead>
+            <tr><th>Concepto</th><th>Valor</th></tr>
+          </thead>
+          <tbody id="breakdownBody"></tbody>
+        </table>
+
+        <div class="disclaimer">
+          <strong>⚠️ Aviso importante:</strong> Esta estimación es un parámetro de referencia y no constituye una valuación profesional ni asesoramiento financiero. Los valores obtenidos dependen de los supuestos ingresados y de las condiciones del mercado. Antes de tomar decisiones de compra o venta de capital accionario, consultá con un profesional calificado.
+        </div>
+      </div>
+      <div class="btn-row" style="justify-content: space-between;">
+        <button class="btn btn-secondary" onclick="goToStep(3)">← Modificar Parámetros</button>
+        <button class="btn btn-primary" onclick="resetAll()">🔄 Nueva Simulación</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Navigation
+  function goToStep(n) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.getElementById(`section${n}`).classList.add('active');
+
+    for (let i = 1; i <= 4; i++) {
+      const ind = document.getElementById(`step${i}-ind`);
+      ind.classList.remove('active', 'completed');
+      if (i < n) ind.classList.add('completed');
+      if (i === n) ind.classList.add('active');
+    }
+    for (let i = 1; i <= 3; i++) {
+      const conn = document.getElementById(`conn${i}`);
+      conn.classList.toggle('active', i < n);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function getVal(id, fallback = 0) {
+    const v = parseFloat(document.getElementById(id).value);
+    return isNaN(v) ? fallback : v;
+  }
+
+  function fmt(n) {
+    if (Math.abs(n) >= 1e6) return 'USD ' + (n / 1e6).toFixed(2) + ' M';
+    if (Math.abs(n) >= 1e3) return 'USD ' + (n / 1e3).toFixed(1) + ' K';
+    return 'USD ' + n.toFixed(0);
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 5000);
+  }
+
+  function runValuation() {
+    const errorEl = document.getElementById('errorMsg');
+    errorEl.style.display = 'none';
+
+    const revenue = getVal('revenue');
+    const ebitda = getVal('ebitda');
+    const netIncome = getVal('netIncome');
+    const debt = getVal('debt');
+    const cash = getVal('cash');
+    const totalAssets = getVal('totalAssets');
+    const growthRate = getVal('growthRate', 5) / 100;
+    const evMultiple = getVal('evMultiple', 6);
+    const psMultiple = getVal('psMultiple', 1.5);
+    const wacc = getVal('wacc', 20) / 100;
+    const terminalGrowth = getVal('terminalGrowth', 3) / 100;
+    const projYears = getVal('projYears', 5);
+    const stake = getVal('stakePercent', 100) / 100;
+
+    // Validación mínima
+    if (revenue <= 0 && ebitda <= 0 && netIncome <= 0) {
+      showError('Por favor ingresá al menos los Ingresos o el EBITDA en el paso 2 para poder calcular.');
+      return;
+    }
+
+    if (wacc <= terminalGrowth) {
+      showError('La tasa de descuento (WACC) debe ser mayor a la tasa de crecimiento perpetuo.');
+      return;
+    }
+
+    let ebitdaMargin = getVal('ebitdaMargin');
+    if (!ebitdaMargin && revenue > 0 && ebitda > 0) {
+      ebitdaMargin = (ebitda / revenue) * 100;
+    }
+
+    // Method 1: EV/EBITDA multiple
+    const evEbitda = ebitda > 0 ? ebitda * evMultiple : 0;
+    const equityEbitda = evEbitda > 0 ? evEbitda - debt + cash : 0;
+
+    // Method 2: Price/Sales
+    const valueBySales = revenue > 0 ? revenue * psMultiple : 0;
+
+    // Method 3: DCF simplificado
+    let dcfValue = 0;
+    let pvTerminal = 0;
+    let projectedCF = ebitda > 0 ? ebitda * 0.7 : (netIncome > 0 ? netIncome : 0);
+    let equityDCF = 0;
+
+    if (projectedCF > 0 && wacc > terminalGrowth) {
+      for (let i = 1; i <= projYears; i++) {
+        projectedCF *= (1 + growthRate);
+        dcfValue += projectedCF / Math.pow(1 + wacc, i);
+      }
+      // Terminal value
+      const terminalCF = projectedCF * (1 + terminalGrowth);
+      const terminalValue = terminalCF / (wacc - terminalGrowth);
+      pvTerminal = terminalValue / Math.pow(1 + wacc, projYears);
+      dcfValue += pvTerminal;
+      equityDCF = dcfValue - debt + cash;
+    }
+
+    // Method 4: Book value (activos netos)
+    const bookValue = totalAssets > 0 ? totalAssets - debt : 0;
+
+    // Average (weighted)
+    const values = [equityEbitda, valueBySales, equityDCF, bookValue].filter(v => v > 0);
+    const avg = values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+    const min = values.length > 0 ? Math.min(...values) : 0;
+    const max = values.length > 0 ? Math.max(...values) : 0;
+
+    const finalValue = avg * stake;
+    const finalMin = min * stake;
+    const finalMax = max * stake;
+
+    // Display
+    const companyName = document.getElementById('companyName').value || 'la empresa';
+    document.getElementById('resultTitle').textContent = `Valuación de ${companyName}`;
+    document.getElementById('resultSubtitle').textContent = stake < 1
+      ? `Estimación para el ${(stake * 100).toFixed(1)}% del capital`
+      : 'Estimación del 100% del capital accionario';
+
+    document.getElementById('mainValue').textContent = fmt(finalValue);
+    document.getElementById('rangeValue').textContent = `Rango estimado: ${fmt(finalMin)} — ${fmt(finalMax)}`;
+
+    // Method cards
+    const methods = [
+      { name: 'EV/EBITDA', value: equityEbitda * stake, detail: `Múltiplo: ${evMultiple}x` },
+      { name: 'Precio/Ventas', value: valueBySales * stake, detail: `Múltiplo: ${psMultiple}x` },
+      { name: 'DCF', value: equityDCF * stake, detail: `WACC: ${(wacc * 100).toFixed(1)}%` },
+      { name: 'Valor Libros', value: bookValue * stake, detail: 'Activos − Deuda' },
+    ];
+
+    document.getElementById('methodCards').innerHTML = methods
+      .map(m => `
+        <div class="method-card">
+          <div class="method-name">${m.name}</div>
+          <div class="method-value">${m.value > 0 ? fmt(m.value) : 'N/A'}</div>
+          <div class="method-detail">${m.detail}</div>
+        </div>
+      `).join('');
+
+    // Breakdown
+    const rows = [
+      ['Ingresos Anuales', fmt(revenue)],
+      ['EBITDA', fmt(ebitda)],
+      ['Margen EBITDA', ebitdaMargin ? ebitdaMargin.toFixed(1) + '%' : 'N/A'],
+      ['Deuda Financiera', fmt(debt)],
+      ['Caja y Equivalentes', fmt(cash)],
+      ['Deuda Neta', fmt(debt - cash)],
+      ['Enterprise Value (EV/EBITDA)', fmt(evEbitda)],
+      ['Valor Terminal (DCF)', fmt(pvTerminal)],
+      ['Promedio Ponderado', fmt(avg)],
+    ];
+    if (stake < 1) rows.push([`Participación (${(stake*100).toFixed(1)}%)`, fmt(finalValue)]);
+
+    document.getElementById('breakdownBody').innerHTML = rows
+      .map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+
+    goToStep(4);
+  }
+
+  function resetAll() {
+    document.querySelectorAll('input').forEach(i => {
+      if (i.id === 'projYears') i.value = '5';
+      else if (i.id === 'stakePercent') i.value = '100';
+      else i.value = '';
+    });
+    document.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+    goToStep(1);
+  }
+</script>
+
+</body>
+</html>
